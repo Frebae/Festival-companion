@@ -1,16 +1,15 @@
-
 import 'package:flutter/material.dart';
-
+ 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
-
+ 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
-
+ 
 class _MapScreenState extends State<MapScreen> {
   String selectedPlace = 'Klik op een locatie op de kaart';
-
+ 
   final List<Map<String, dynamic>> places = [
     {'name': 'Hoofdpodium', 'icon': Icons.music_note, 'x': 0.5, 'y': 0.2},
     {'name': 'Toiletten', 'icon': Icons.wc, 'x': 0.2, 'y': 0.4},
@@ -19,7 +18,7 @@ class _MapScreenState extends State<MapScreen> {
     {'name': 'Bar', 'icon': Icons.local_bar, 'x': 0.7, 'y': 0.7},
     {'name': 'Ingang', 'icon': Icons.login, 'x': 0.5, 'y': 0.9},
   ];
-
+ 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
