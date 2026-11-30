@@ -10,55 +10,53 @@ Je kunt:
 * verzoeken accepteren of weigeren;
 * je vrienden zien.
 
-Zonder Supabase-instellingen draait het tabblad gewoon in **demomodus**, met de
-fictieve accounts uit `lib/data/dummy_gebruikers.dart` en een oranje demolabel.
-
-## Supabase instellen (één keer, door één persoon)
-
-1. Maak een gratis project op [supabase.com](https://supabase.com).
-2. Ga naar **SQL Editor**, plak de inhoud van
-   `supabase/migrations/20261130120000_accounts_en_vrienden.sql` en klik op **Run**.
-3. Ga naar **Authentication > Sign In / Providers**:
-   * **Email** moet aan staan.
-   * Om te testen met verzonnen e-mailadressen kun je **Confirm email**
-     tijdelijk uitzetten.
-4. Ga naar **Project Settings > API Keys** en kopieer:
-   * de **Project URL**;
-   * de **Publishable key** (begint met `sb_publishable_`).
-
-   Gebruik **nooit** de secret key of de service_role key. De app weigert die.
-5. Kopieer `dart_defines.example.json` naar `dart_defines.json` en vul de twee
-   waarden in. `dart_defines.json` staat in `.gitignore`, dus komt niet in GitHub.
-   Deel dit bestand met je groep, bijvoorbeeld via Teams.
+Het Supabase-project van de groep (`qfazdrkwxjsqimaquycx`) staat al in
+`lib/config/backend_config.dart`. Je hoeft dus niets in te stellen.
 
 ## Starten
 
 ```bash
 flutter pub get
-flutter run -d chrome --dart-define-from-file=dart_defines.json
+flutter run -d chrome
 ```
 
-In VS Code kun je dit in `.vscode/launch.json` zetten:
+Tik op **Vrienden** en kies **Nog geen account? Maak er een**.
 
-```json
-{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "name": "Festival Buddy (Supabase)",
-      "request": "launch",
-      "type": "dart",
-      "args": ["--dart-define-from-file=dart_defines.json"]
-    }
-  ]
-}
+Wil je zonder backend werken (demomodus met de fictieve accounts uit
+`lib/data/dummy_gebruikers.dart`)? Start dan met:
+
+```bash
+flutter run -d chrome --dart-define=SUPABASE_URL=
+```
+
+## Het Supabase-project (al gedaan)
+
+Dit is één keer gedaan in het Supabase-dashboard:
+
+1. Project aangemaakt.
+2. In de **SQL Editor** de inhoud van
+   `supabase/migrations/20261130120000_accounts_en_vrienden.sql` uitgevoerd.
+   Verandert de database later, dan maak je een nieuw migratiebestand en voer
+   je alleen dat uit.
+3. **Authentication > Sign In / Providers > Email**: **Confirm email** uit,
+   zodat je meteen na registreren kunt inloggen.
+
+In de code staan alleen de **Project URL** en de **publishable key**. Die mogen
+openbaar zijn. Gebruik in de app **nooit** de secret key of de service_role
+key; de app weigert die ook.
+
+Een eigen testproject gebruiken kan met `dart_defines.json` (zie
+`dart_defines.example.json`):
+
+```bash
+flutter run -d chrome --dart-define-from-file=dart_defines.json
 ```
 
 ## Testen met twee accounts
 
 1. Start de app als webserver, zodat je hem in twee vensters kunt openen:
    ```bash
-   flutter run -d web-server --web-port 8080 --dart-define-from-file=dart_defines.json
+   flutter run -d web-server --web-port 8080
    ```
 2. Open `http://localhost:8080` in een normaal venster (account A) en in een
    incognitovenster (account B).
