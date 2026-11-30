@@ -1,21 +1,28 @@
 import 'dart:convert';
 
-/// Instellingen voor de Supabase-backend.
+/// Instellingen voor de Supabase-backend van Festival Buddy.
 ///
-/// Deze waarden staan NIET in de code, maar geef je mee bij het starten:
+/// Hieronder staat ons eigen Supabase-project. Daardoor werkt registreren
+/// en vrienden toevoegen meteen met `flutter run`.
 ///
-///   flutter run -d chrome --dart-define-from-file=dart_defines.json
-///
-/// De publishable key (vroeger "anon key") mag in een app staan: de
-/// beveiliging zit in de Row Level Security van de database.
+/// De publishable key mag in de code en op GitHub staan: hij is bedoeld
+/// voor apps. De beveiliging zit in de Row Level Security van de database.
 /// Zet hier NOOIT de secret key of service_role key. Die omzeilt alle
 /// beveiliging; de app weigert zo'n sleutel daarom.
 ///
-/// Zonder deze waarden draait het tabblad "Vrienden" in demomodus.
+/// Een ander project gebruiken (bijv. om te testen)? Geef dan mee:
+///   flutter run --dart-define-from-file=dart_defines.json
+/// Demomodus zonder backend:
+///   flutter run --dart-define=SUPABASE_URL=
 class BackendConfig {
-  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseKey =
-      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://qfazdrkwxjsqimaquycx.supabase.co',
+  );
+  static const String supabaseKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_pG35vBvs6qfk_5F8WherYA_HTCSkIoo',
+  );
 
   static bool get isIngesteld =>
       supabaseUrl.isNotEmpty &&
