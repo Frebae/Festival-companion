@@ -1,85 +1,280 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
-import '../data/dummy_gebruikers.dart';
-import '../models/gebruiker.dart';
+import '../data/account_service.dart';
+import '../data/vrienden_repository.dart';
+import '../models/vriendschap.dart';
 import '../theme/app_theme.dart';
+import '../widgets/demo_label.dart';
 import '../widgets/gebruiker_kaart.dart';
+import 'inloggen_screen.dart';
 
 /// Scherm 'Vrienden': zoek gebruikers en bekijk je vrienden.
-/// DEMO: alleen layout met fictieve accounts. Er wordt niets verstuurd
-/// of opgeslagen; na het sluiten van de app is alles weer zoals eerst.
+///
+/// Met Supabase: eerst inloggen, daarna je echte vrienden.
+/// Zonder Supabase: demomodus met fictieve accounts (zie het oranje label).
 class VriendenScreen extends StatefulWidget {
-  const VriendenScreen({super.key});
+  const VriendenScreen({super.key, required this.repository, this.account});
+
+  final VriendenRepository repository;
+
+  /// Null in demomodus (dan is er geen login).
+  final AccountService? account;
 
   @override
   State<VriendenScreen> createState() => _VriendenScreenState();
 }
 
 class _VriendenScreenState extends State<VriendenScreen> {
-  final TextEditingController _zoekVeld = TextEditingController();
-  String _zoekterm = '';
+  StreamSubscription<Object>? _authLuisteraar;
 
-  // Aan wie je (in deze demo) een verzoek hebt gestuurd.
-  final Set<String> _verzoekVerstuurd = {};
+  @override
+  void initState() {
+    super.initState();
+    // Opnieuw tekenen bij in- en uitloggen.
+    _authLuisteraar = widget.account?.veranderingen.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    _authLuisteraar?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = widget.account;
+    final ingelogd = account == null || account.isIngelogd;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Vrienden'),
+        actions: [
+          if (account != null && account.isIngelogd)
+            TextButton.icon(
+              onPressed: account.uitloggen,
+              icon: const Icon(Icons.logout, color: GalacticColors.textMuted),
+              label: const Text('Uitloggen',
+                  style: TextStyle(color: GalacticColors.textMuted)),
+            ),
+        ],
+      ),
+      body: ingelogd
+          ? _VriendenLijst(
+              // Nieuwe sleutel na inloggen: alles wordt opnieuw geladen.
+              key: ValueKey(account?.mijnGebruikersnaam),
+              repository: widget.repository,
+              mijnGebruikersnaam: account?.mijnGebruikersnaam,
+            )
+          : InloggenScreen(account: account),
+    );
+  }
+}
+
+/// De inhoud van het scherm als je ingelogd bent (of in de demo).
+class _VriendenLijst extends StatefulWidget {
+  const _VriendenLijst({
+    super.key,
+    required this.repository,
+    this.mijnGebruikersnaam,
+  });
+
+  final VriendenRepository repository;
+  final String? mijnGebruikersnaam;
+
+  @override
+  State<_VriendenLijst> createState() => _VriendenLijstState();
+}
+
+class _VriendenLijstState extends State<_VriendenLijst> {
+  final TextEditingController _zoekVeld = TextEditingController();
+  String _zoekterm = '';
+  Timer? _wachtTimer;
+
+  List<ZoekResultaat> _resultaten = [];
+  bool _bezigMetZoeken = false;
+
+  VriendenOverzicht _overzicht =
+      const VriendenOverzicht(vrienden: [], binnenkomend: []);
+  bool _laden = true;
+  String? _fout;
+
+  VriendenRepository get _repo => widget.repository;
+
+  @override
+  void initState() {
+    super.initState();
+    _laadOverzicht();
+  }
+
+  @override
+  void dispose() {
+    _wachtTimer?.cancel();
     _zoekVeld.dispose();
     super.dispose();
   }
 
-  bool _isVriend(Gebruiker g) => dummyVriendIds.contains(g.id);
+  Future<void> _laadOverzicht() async {
+    try {
+      final overzicht = await _repo.overzicht();
+      if (!mounted) return;
+      setState(() {
+        _overzicht = overzicht;
+        _fout = null;
+        _laden = false;
+      });
+    } on VriendenFout catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fout = e.melding;
+        _laden = false;
+      });
+    }
+  }
 
-  List<Gebruiker> get _vrienden =>
-      dummyGebruikers.where(_isVriend).toList();
+  /// Wordt aangeroepen bij elke letter die je typt.
+  /// We wachten even tot je stopt met typen, zodat we niet bij elke
+  /// letter de server vragen.
+  void _zoektermVeranderd(String waarde) {
+    setState(() => _zoekterm = waarde);
+    _wachtTimer?.cancel();
+    if (_genoegTekens) {
+      _wachtTimer = Timer(const Duration(milliseconds: 300), _zoek);
+    } else {
+      setState(() => _resultaten = []);
+    }
+  }
 
-  /// Filtert de dummyaccounts op gebruikersnaam (en weergavenaam).
-  /// Hoofdletters en een @ aan het begin maken niet uit.
-  List<Gebruiker> get _zoekresultaten {
-    final term = _zoekterm.trim().toLowerCase().replaceFirst('@', '');
-    if (term.isEmpty) return [];
-    return dummyGebruikers
-        .where((g) =>
-            g.gebruikersnaam.toLowerCase().contains(term) ||
-            g.weergavenaam.toLowerCase().contains(term))
-        .toList();
+  bool get _genoegTekens =>
+      _zoekterm.trim().replaceFirst('@', '').length >= _repo.minimaleZoeklengte;
+
+  Future<void> _zoek() async {
+    final term = _zoekterm;
+    setState(() => _bezigMetZoeken = true);
+    try {
+      final resultaten = await _repo.zoek(term);
+      // Alleen tonen als de zoekterm intussen niet veranderd is.
+      if (!mounted || term != _zoekterm) return;
+      setState(() {
+        _resultaten = resultaten;
+        _fout = null;
+      });
+    } on VriendenFout catch (e) {
+      if (mounted) setState(() => _fout = e.melding);
+    } finally {
+      if (mounted) setState(() => _bezigMetZoeken = false);
+    }
+  }
+
+  /// Voert een actie uit, laat het resultaat zien en ververst het scherm.
+  Future<void> _voerUit(Future<Object?> Function() actie, {String? gelukt}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final resultaat = await actie();
+      final tekst = resultaat is String ? resultaat : gelukt;
+      if (tekst != null) messenger.showSnackBar(SnackBar(content: Text(tekst)));
+    } on VriendenFout catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(e.melding),
+        backgroundColor: GalacticColors.accentNeonOrange,
+      ));
+    }
+    await _laadOverzicht();
+    if (_genoegTekens) await _zoek();
   }
 
   /// De knop of het label naast een zoekresultaat.
-  Widget _actieVoor(Gebruiker g) {
-    if (_isVriend(g)) {
-      return const _Label(tekst: 'Vriend', icoon: Icons.check_circle);
+  Widget _actieVoor(ZoekResultaat resultaat) {
+    switch (resultaat.relatie) {
+      case Relatie.vriend:
+        return const _Label(tekst: 'Vriend', icoon: Icons.check_circle);
+      case Relatie.verzoekVerstuurd:
+        return const _Label(tekst: 'Verzoek verstuurd', icoon: Icons.schedule_send);
+      case Relatie.verzoekOntvangen:
+        return const _Label(tekst: 'Wil jouw vriend worden', icoon: Icons.mail);
+      case Relatie.geen:
+        return FilledButton.icon(
+          onPressed: () => _voerUit(() => _repo.stuurVerzoek(resultaat.gebruiker)),
+          style: _knopStijl,
+          icon: const Icon(Icons.person_add),
+          label: const Text('Toevoegen'),
+        );
     }
-    if (_verzoekVerstuurd.contains(g.id)) {
-      return const _Label(tekst: 'Verzoek verstuurd', icoon: Icons.schedule_send);
-    }
-    return FilledButton.icon(
-      onPressed: () => setState(() => _verzoekVerstuurd.add(g.id)),
-      style: FilledButton.styleFrom(
-        backgroundColor: GalacticColors.primaryNeonPink,
-        foregroundColor: GalacticColors.textLight,
-        minimumSize: const Size(48, 48),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-      ),
-      icon: const Icon(Icons.person_add),
-      label: const Text('Toevoegen'),
+  }
+
+  /// Accepteren en weigeren bij een binnenkomend verzoek.
+  Widget _verzoekKnoppen(Vriendschapsverzoek verzoek) {
+    final naam = verzoek.van.weergavenaam;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        FilledButton(
+          onPressed: () => _voerUit(
+              () => _repo.beantwoordVerzoek(verzoek.id, accepteren: true),
+              gelukt: 'Jij en $naam zijn nu vrienden.'),
+          style: _knopStijl,
+          child: const Text('Accepteren'),
+        ),
+        OutlinedButton(
+          onPressed: () => _voerUit(
+              () => _repo.beantwoordVerzoek(verzoek.id, accepteren: false),
+              gelukt: 'Verzoek van $naam geweigerd.'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: GalacticColors.textLight,
+            minimumSize: const Size(48, 48),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          child: const Text('Weigeren'),
+        ),
+      ],
     );
   }
+
+  static final ButtonStyle _knopStijl = FilledButton.styleFrom(
+    backgroundColor: GalacticColors.primaryNeonPink,
+    foregroundColor: GalacticColors.textLight,
+    minimumSize: const Size(48, 48),
+    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+  );
 
   @override
   Widget build(BuildContext context) {
     final tekst = Theme.of(context).textTheme;
     final isZoeken = _zoekterm.trim().isNotEmpty;
-    final resultaten = _zoekresultaten;
+    final vrienden = _overzicht.vrienden;
+    final verzoeken = _overzicht.binnenkomend;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Vrienden')),
-      body: ListView(
+    return RefreshIndicator(
+      onRefresh: _laadOverzicht,
+      child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_repo.isDemo) ...[
+            const DemoLabel(
+              tekst: 'Demo – er is geen backend gekoppeld. Deze accounts zijn '
+                  'verzonnen en er wordt niets verstuurd.',
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (widget.mijnGebruikersnaam != null &&
+              widget.mijnGebruikersnaam!.isNotEmpty) ...[
+            Text('Ingelogd als @${widget.mijnGebruikersnaam}', style: tekst.bodyMedium),
+            const SizedBox(height: 12),
+          ],
+          if (_fout != null) ...[
+            Text(_fout!,
+                style: const TextStyle(
+                    fontSize: 15, color: GalacticColors.accentNeonOrange)),
+            const SizedBox(height: 12),
+          ],
+
           // --- Zoekveld ---
           TextField(
             controller: _zoekVeld,
-            onChanged: (waarde) => setState(() => _zoekterm = waarde),
+            onChanged: _zoektermVeranderd,
             style: const TextStyle(fontSize: 17, color: GalacticColors.textLight),
             decoration: InputDecoration(
               hintText: 'Zoek op gebruikersnaam',
@@ -91,7 +286,7 @@ class _VriendenScreenState extends State<VriendenScreen> {
                       icon: const Icon(Icons.clear),
                       onPressed: () {
                         _zoekVeld.clear();
-                        setState(() => _zoekterm = '');
+                        _zoektermVeranderd('');
                       },
                     )
                   : null,
@@ -113,18 +308,37 @@ class _VriendenScreenState extends State<VriendenScreen> {
           if (isZoeken) ...[
             Text('Zoekresultaten', style: tekst.titleLarge),
             const SizedBox(height: 12),
-            if (resultaten.isEmpty)
+            if (!_genoegTekens)
+              Text('Typ minstens ${_repo.minimaleZoeklengte} tekens.',
+                  style: tekst.bodyLarge)
+            else if (_bezigMetZoeken && _resultaten.isEmpty)
+              const Center(child: CircularProgressIndicator())
+            else if (_resultaten.isEmpty)
               const _GeenResultaten()
             else
-              for (final g in resultaten)
-                GebruikerKaart(gebruiker: g, actie: _actieVoor(g)),
+              for (final r in _resultaten)
+                GebruikerKaart(gebruiker: r.gebruiker, actie: _actieVoor(r)),
+            const SizedBox(height: 24),
+          ],
+
+          // --- Binnenkomende verzoeken ---
+          if (verzoeken.isNotEmpty) ...[
+            Text('Verzoeken (${verzoeken.length})', style: tekst.titleLarge),
+            const SizedBox(height: 12),
+            for (final v in verzoeken)
+              GebruikerKaart(gebruiker: v.van, actie: _verzoekKnoppen(v)),
             const SizedBox(height: 24),
           ],
 
           // --- Overzicht van je vrienden ---
-          Text('Mijn vrienden (${_vrienden.length})', style: tekst.titleLarge),
+          Text('Mijn vrienden (${vrienden.length})', style: tekst.titleLarge),
           const SizedBox(height: 12),
-          for (final g in _vrienden) GebruikerKaart(gebruiker: g),
+          if (_laden)
+            const Center(child: CircularProgressIndicator())
+          else if (vrienden.isEmpty)
+            Text('Je hebt nog geen vrienden. Zoek iemand op gebruikersnaam.',
+                style: tekst.bodyLarge),
+          for (final g in vrienden) GebruikerKaart(gebruiker: g),
         ],
       ),
     );
