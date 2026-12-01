@@ -15,3 +15,6 @@ const List<Gebruiker> dummyGebruikers = [
 
 // DEMO: met deze accounts ben je al bevriend.
 const Set<String> dummyVriendIds = {'g-01', 'g-03', 'g-05'};
+
+// DEMO: deze accounts hebben jou een vriendschapsverzoek gestuurd.
+const Set<String> dummyVerzoekIds = {'g-07'};
