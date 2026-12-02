@@ -7,6 +7,7 @@ import 'screens/map_screen.dart';
 import 'screens/timetable_screen.dart';
 import 'screens/sos_keuze_screen.dart';
 import 'screens/vrienden_screen.dart';
+import 'screens/welcome_page.dart';
 
 void main() {
   runApp(const FestivalBuddyApp());
@@ -21,7 +22,7 @@ class FestivalBuddyApp extends StatelessWidget {
       title: 'Festival Buddy - Galactic Funkadelic',
       debugShowCheckedModeBanner: false,
       theme: galacticFunkadelicTheme, // Jullie eigen Galactic thema!
-      home: const MainNavigation(),
+      home: const WelcomePage(), // De app start nu op de welcome-pagina
     );
   }
 }
