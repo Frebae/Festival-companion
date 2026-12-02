@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Nodig om met Supabase te praten (accounts en vrienden). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="festival_buddy"
         android:name="${applicationName}"
