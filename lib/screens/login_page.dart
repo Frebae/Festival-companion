@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 // import 'package:flutter/material.dart';
 
 import '../main.dart' show MainNavigation;
+import '../data/account_service.dart';
+import '../data/vrienden_repository.dart';
 import 'signup_page.dart';
 
 // Serif text styles used in the design
@@ -20,7 +22,14 @@ const TextStyle _serif16 = TextStyle(
 );
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({
+    super.key,
+    required this.vriendenRepository,
+    this.account,
+  });
+
+  final VriendenRepository vriendenRepository;
+  final AccountService? account; // null in demo mode
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -54,7 +63,10 @@ class _LoginPageState extends State<LoginPage> {
     // For now: go to the main app (bottom navigation with the home screen)
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => MainNavigation()),
+      MaterialPageRoute(builder: (_) => MainNavigation(
+          vriendenRepository: widget.vriendenRepository,
+          account: widget.account,
+        )),
       (route) => false,
     );
   }
@@ -255,7 +267,11 @@ class _LoginPageState extends State<LoginPage> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const SignUpPage(),
+                                  builder: (_) => SignUpPage(
+                                    vriendenRepository:
+                                        widget.vriendenRepository,
+                                    account: widget.account,
+                                  ),
                                 ),
                               );
                             },

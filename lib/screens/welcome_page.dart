@@ -2,11 +2,20 @@ import 'package:material_ui/material_ui.dart';
 // If you get an error on the line above, use this one instead:
 // import 'package:flutter/material.dart';
 
+import '../data/account_service.dart';
+import '../data/vrienden_repository.dart';
 import 'login_page.dart';
 import 'signup_page.dart';
 
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key});
+  const WelcomePage({
+    super.key,
+    required this.vriendenRepository,
+    this.account,
+  });
+
+  final VriendenRepository vriendenRepository;
+  final AccountService? account; // null in demo mode
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +95,11 @@ class WelcomePage extends StatelessWidget {
                                 onPressed: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                        builder: (_) => const SignUpPage()),
+                                        builder: (_) => SignUpPage(
+                                              vriendenRepository:
+                                                  vriendenRepository,
+                                              account: account,
+                                            )),
                                   );
                                 },
                                 style: ElevatedButton.styleFrom(
@@ -115,7 +128,11 @@ class WelcomePage extends StatelessWidget {
                                 onPressed: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                        builder: (_) => const LoginPage()),
+                                        builder: (_) => LoginPage(
+                                              vriendenRepository:
+                                                  vriendenRepository,
+                                              account: account,
+                                            )),
                                   );
                                 },
                                 style: OutlinedButton.styleFrom(
