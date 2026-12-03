@@ -1,24 +1,79 @@
+
 import 'package:flutter/material.dart';
- 
-class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
- 
-  @override
-  State<MapScreen> createState() => _MapScreenState();
-}
- 
-class _MapScreenState extends State<MapScreen> {
-  String selectedPlace = 'Klik op een locatie op de kaart';
- 
-  final List<Map<String, dynamic>> places = [
-    {'name': 'Hoofdpodium', 'icon': Icons.music_note, 'x': 0.5, 'y': 0.2},
-    {'name': 'Toiletten', 'icon': Icons.wc, 'x': 0.2, 'y': 0.4},
-    {'name': 'EHBO', 'icon': Icons.medical_services, 'x': 0.8, 'y': 0.4},
-    {'name': 'Eten en drinken', 'icon': Icons.fastfood, 'x': 0.3, 'y': 0.7},
-    {'name': 'Bar', 'icon': Icons.local_bar, 'x': 0.7, 'y': 0.7},
-    {'name': 'Ingang', 'icon': Icons.login, 'x': 0.5, 'y': 0.9},
-  ];
- 
+
+class MapScreen extends StatelessWidget {
+  const MapScreen({
+    super.key,
+    this.onTabSelected,
+  });
+
+  final ValueChanged<int>? onTabSelected;
+
+  static const Color blue = Color(0xFF168FE0);
+
+  void showLocations(BuildContext context) {
+    final locations = [
+      'Main Stage',
+      'Stage 2',
+      'Stage 3',
+      'Food Court',
+      'Toiletten',
+      'EHBO',
+      'Bar',
+      'Ingang',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF171717),
+      builder: (context) {
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Kies een locatie',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 15),
+            ...locations.map(
+              (location) => ListTile(
+                leading: const Icon(
+                  Icons.location_on,
+                  color: blue,
+                ),
+                title: Text(
+                  location,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios,
+                  color: Colors.white54,
+                  size: 16,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LocationScreen(
+                        location: location,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(

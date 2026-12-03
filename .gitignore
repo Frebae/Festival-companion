@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase-instellingen voor lokaal draaien (zie docs/backend-accounts-en-vrienden.md)
+dart_defines.json
+supabase/.temp/
