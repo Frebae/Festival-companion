@@ -38,15 +38,29 @@ class WelcomePage extends StatelessWidget {
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final double sw =
-                  constraints.maxWidth > 430 ? 430 : constraints.maxWidth;
+              final bool desktop = constraints.maxWidth >= 900;
+              final double sw = desktop
+                  ? (constraints.maxWidth > 1100 ? 1100 : constraints.maxWidth)
+                  : (constraints.maxWidth > 430 ? 430 : constraints.maxWidth);
               final double sh = constraints.maxHeight;
 
-              // Size of the photo card (same proportions as the design)
-              final double maxCh = sh * 0.40;
-              final double ch =
-                  (sw * 0.59 * 1.42) < maxCh ? (sw * 0.59 * 1.42) : maxCh;
-              final double cw = ch / 1.42;
+              // Photo card: wide on a laptop, tall on a phone
+              final double ch;
+              final double cw;
+              if (desktop) {
+                ch = (sh * 0.42) < 400 ? (sh * 0.42) : 400;
+                cw = (sw * 0.72) < (ch * 2.1) ? (sw * 0.72) : (ch * 2.1);
+              } else {
+                final double maxCh = sh * 0.40;
+                ch = (sw * 0.59 * 1.42) < maxCh ? (sw * 0.59 * 1.42) : maxCh;
+                cw = ch / 1.42;
+              }
+              // Size reference for the labels (same as the phone card width)
+              final double ref = ch / 1.42;
+
+              final double btnW = desktop ? 360 : sw * 0.66;
+              final double titleSize = desktop ? 48 : 32;
+              final double subSize = desktop ? 18 : 15;
 
               return Center(
                 child: SizedBox(
@@ -60,21 +74,21 @@ class WelcomePage extends StatelessWidget {
                             SizedBox(height: sh * 0.06),
 
                             // ---------- Title ----------
-                            const Text(
+                            Text(
                               'Welcome !',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 32,
+                                fontSize: titleSize,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.5,
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'Hi there!',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 15,
+                                fontSize: subSize,
                                 fontFamily: 'Georgia',
                                 fontFamilyFallback: ['serif'],
                               ),
@@ -83,13 +97,13 @@ class WelcomePage extends StatelessWidget {
                             const SizedBox(height: 14),
 
                             // ---------- Photo + labels + arcs ----------
-                            _buildPhotoArea(sw, cw, ch),
+                            _buildPhotoArea(sw, cw, ch, ref),
 
                             const Spacer(),
 
                             // ---------- Buttons ----------
                             SizedBox(
-                              width: sw * 0.66,
+                              width: btnW,
                               height: 54,
                               child: ElevatedButton(
                                 onPressed: () {
@@ -122,7 +136,7 @@ class WelcomePage extends StatelessWidget {
                             ),
                             const SizedBox(height: 26),
                             SizedBox(
-                              width: sw * 0.66,
+                              width: btnW,
                               height: 54,
                               child: OutlinedButton(
                                 onPressed: () {
@@ -170,7 +184,7 @@ class WelcomePage extends StatelessWidget {
   }
 
   // ---------- The photo card with the tilted labels and curved lines ----------
-  Widget _buildPhotoArea(double sw, double cw, double ch) {
+  Widget _buildPhotoArea(double sw, double cw, double ch, double ref) {
     final double vPad = ch * 0.04;
     final Rect card = Rect.fromLTWH((sw - cw) / 2, vPad, cw, ch);
 
@@ -184,7 +198,7 @@ class WelcomePage extends StatelessWidget {
           Positioned.fromRect(
             rect: card,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(cw * 0.13),
+              borderRadius: BorderRadius.circular(ref * 0.13),
               child: Image.asset(
                 'assets/images/welcome.jpg', // TODO: put your photo here
                 fit: BoxFit.cover,
@@ -211,9 +225,9 @@ class WelcomePage extends StatelessWidget {
           ),
 
           // Tilted labels
-          _label(card, cw, 'Live', fx: 0.07, fy: 0.08, angle: 0.44),
-          _label(card, cw, 'Music', fx: 1.01, fy: 0.59, angle: -0.26),
-          _label(card, cw, 'Enjoy', fx: 0.07, fy: 0.89, angle: -0.26),
+          _label(card, ref, 'Live', fx: 0.07, fy: 0.08, angle: 0.44),
+          _label(card, ref, 'Music', fx: 1.01, fy: 0.59, angle: -0.26),
+          _label(card, ref, 'Enjoy', fx: 0.07, fy: 0.89, angle: -0.26),
         ],
       ),
     );
