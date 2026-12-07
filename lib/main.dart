@@ -7,6 +7,7 @@ import 'data/supabase_vrienden_repository.dart';
 import 'data/vrienden_repository.dart';
 import 'theme/app_theme.dart';
 import 'theme/sos_kleuren.dart';
+import 'screens/welcome_page.dart';
 import 'screens/home_screen.dart';
 import 'screens/crowd_screen.dart';
 import 'screens/map_screen.dart';
@@ -45,7 +46,12 @@ class FestivalBuddyApp extends StatelessWidget {
       title: 'Festival Buddy - Galactic Funkadelic',
       debugShowCheckedModeBanner: false,
       theme: galacticFunkadelicTheme, // Jullie eigen Galactic thema!
-      home: MainNavigation(vriendenRepository: vriendenRepository, account: account),
+      // Already logged in (for example after Google login)? Go straight to the app.
+      home: (account != null &&
+              Supabase.instance.client.auth.currentSession != null)
+          ? MainNavigation(vriendenRepository: vriendenRepository, account: account)
+          : WelcomePage(vriendenRepository: vriendenRepository, account: account),
+
     );
   }
 }
@@ -68,7 +74,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   // Al jullie gemaakte schermen op een rij achter de knoppen onderaan
   late final List<Widget> _screens = [
-    const HomeScreen(), // Index 0 (Home)
+    HomeScreen(onOpenProgram: () => _onTap(1)), // Index 0 (Home)
     const TimetableScreen(), // Index 1 (Programma)
     const CrowdScreen(), // Index 2 (Drukte / Crowd)
     const MapScreen(), // Index 3 (Kaart)

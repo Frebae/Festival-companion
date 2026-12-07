@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 // If you get an error on the line above, use this one instead:
 // import 'package:flutter/material.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../main.dart' show MainNavigation;
 import '../data/account_service.dart';
 import '../data/vrienden_repository.dart';
 import 'login_page.dart';
+import 'verify_code_page.dart';
 
 // Serif text styles used in the design
 const TextStyle _serif13 = TextStyle(
@@ -50,27 +53,100 @@ class _SignUpPageState extends State<SignUpPage> {
     super.dispose();
   }
 
-  void _onGetStarted() {
-    if (_nameController.text.trim().isEmpty ||
-        _emailController.text.trim().isEmpty ||
-        _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all fields')),
-      );
+  bool _busy = false;
+
+  void _message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _goToApp() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MainNavigation(
+          vriendenRepository: widget.vriendenRepository,
+          account: widget.account,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
+  Future<void> _onGetStarted() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      _message('Please fill in all fields');
+      return;
+    }
+    if (password.length < 6) {
+      _message('Your password needs at least 6 characters');
       return;
     }
 
-    // TODO: create the account here (Firebase / backend)
+    // Demo mode (no Supabase set up): no email can be sent
+    if (widget.account == null) {
+      _message('Demo mode: no email is sent');
+      _goToApp();
+      return;
+    }
 
-    // For now: go to the main app (bottom navigation with the home screen)
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => MainNavigation(
-          vriendenRepository: widget.vriendenRepository,
-          account: widget.account,
-        )),
-      (route) => false,
-    );
+    setState(() => _busy = true);
+    try {
+      final res = await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'full_name': name},
+      );
+
+      // This email already has an account
+      if (res.user != null && (res.user!.identities?.isEmpty ?? false)) {
+        _message('This email already has an account. Try logging in.');
+        return;
+      }
+
+      if (!mounted) return;
+      if (res.session != null) {
+        // Email confirmation is switched off in Supabase: logged in right away
+        _goToApp();
+      } else {
+        // Supabase sent an email with a code: ask for it
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerifyCodePage(
+              email: email,
+              vriendenRepository: widget.vriendenRepository,
+              account: widget.account,
+            ),
+          ),
+        );
+      }
+    } on AuthException catch (e) {
+      _message(e.message);
+    } catch (_) {
+      _message('Something went wrong. Check your internet and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onGoogle() async {
+    if (widget.account == null) {
+      _message('Demo mode: Google login needs Supabase');
+      return;
+    }
+    try {
+      await Supabase.instance.client.auth
+          .signInWithOAuth(OAuthProvider.google);
+    } on AuthException catch (e) {
+      _message(e.message);
+    } catch (_) {
+      _message('Something went wrong. Try again.');
+    }
   }
 
   @override
@@ -156,7 +232,7 @@ class _SignUpPageState extends State<SignUpPage> {
                         width: 300,
                         height: 54,
                         child: ElevatedButton(
-                          onPressed: _onGetStarted,
+                          onPressed: _busy ? null : _onGetStarted,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: const Color(0xFF6B6B6B),
@@ -202,9 +278,7 @@ class _SignUpPageState extends State<SignUpPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         GestureDetector(
-                          onTap: () {
-                            // TODO: Google sign up
-                          },
+                          onTap: _onGoogle,
                           child: _googleIcon(),
                         ),
                         const SizedBox(width: 50),
