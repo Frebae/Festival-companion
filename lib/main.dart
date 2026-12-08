@@ -13,7 +13,7 @@ import 'screens/map_screen.dart';
 import 'screens/timetable_screen.dart';
 import 'screens/sos_keuze_screen.dart';
 import 'screens/vrienden_screen.dart';
-import 'screens/welcome_page.dart'; 
+import 'screens/welcome_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,7 +72,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   // Al jullie gemaakte schermen op een rij achter de knoppen onderaan
   late final List<Widget> _screens = [
-    const HomeScreen(), // Index 0 (Home)
+    HomeScreen(onOpenProgram: () => _onTap(1)), // Index 0 (Home)
     const TimetableScreen(), // Index 1 (Programma)
     const CrowdScreen(), // Index 2 (Drukte / Crowd)
     const MapScreen(), // Index 3 (Kaart)

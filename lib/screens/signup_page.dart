@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 // If you get an error on the line above, use this one instead:
 // import 'package:flutter/material.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../main.dart' show MainNavigation;
 import '../data/account_service.dart';
 import '../data/vrienden_repository.dart';
 import 'login_page.dart';
+import 'verify_code_page.dart';
 
 // Serif text styles used in the design
 const TextStyle _serif13 = TextStyle(
@@ -42,7 +45,6 @@ class _SignUpPageState extends State<SignUpPage> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  bool _bezig = false;
 
   @override
   void dispose() {
@@ -53,74 +55,111 @@ class _SignUpPageState extends State<SignUpPage> {
     super.dispose();
   }
 
-  /// Controleert het formulier. Geeft een foutmelding terug, of null als
-  /// alles klopt.
-  String? _controleer() {
-    final naam = _nameController.text.trim();
-    final gebruikersnaam =
-        _usernameController.text.trim().toLowerCase().replaceFirst('@', '');
-    if (naam.isEmpty ||
-        gebruikersnaam.isEmpty ||
-        _emailController.text.trim().isEmpty ||
-        _passwordController.text.isEmpty) {
-      return 'Vul alle velden in.';
-    }
-    if (naam.length < 2 || naam.length > 30) {
-      return 'Je naam moet 2 tot 30 tekens zijn.';
-    }
-    if (!AccountService.gebruikersnaamRegel.hasMatch(gebruikersnaam)) {
-      return 'Gebruikersnaam: 3–20 kleine letters, cijfers, . of _';
-    }
-    if (!_emailController.text.contains('@')) {
-      return 'Vul een geldig e-mailadres in.';
-    }
-    if (_passwordController.text.length < 8) {
-      return 'Kies een wachtwoord van minstens 8 tekens.';
-    }
-    return null;
+  bool _busy = false;
+
+  void _message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _onGetStarted() async {
-    final fout = _controleer();
-    if (fout != null) {
-      _toonMelding(fout);
-      return;
-    }
-
-    // Met backend: account echt aanmaken bij Supabase.
-    // In demomodus (geen backend) gaat de app gewoon door.
-    final account = widget.account;
-    if (account != null) {
-      setState(() => _bezig = true);
-      try {
-        await account.registreer(
-          email: _emailController.text,
-          wachtwoord: _passwordController.text,
-          gebruikersnaam: _usernameController.text.replaceFirst('@', ''),
-          weergavenaam: _nameController.text,
-        );
-      } on VriendenFout catch (e) {
-        _toonMelding(e.melding);
-        return;
-      } finally {
-        if (mounted) setState(() => _bezig = false);
-      }
-    }
-
-    if (!mounted) return;
+  void _goToApp() {
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => MainNavigation(
+      MaterialPageRoute(
+        builder: (_) => MainNavigation(
           vriendenRepository: widget.vriendenRepository,
           account: widget.account,
-        )),
+        ),
+      ),
       (route) => false,
     );
   }
 
-  void _toonMelding(String tekst) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tekst)));
+  Future<void> _onGetStarted() async {
+    final name = _nameController.text.trim();
+    final username = _usernameController.text.trim().toLowerCase();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (name.isEmpty || username.isEmpty || email.isEmpty || password.isEmpty) {
+      _message('Please fill in all fields');
+      return;
+    }
+    // Same rule as the database: 3-20 lowercase letters, digits, . or _
+    if (!RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(username)) {
+      _message('Username: 3-20 characters, only lowercase letters, numbers, . or _');
+      return;
+    }
+    if (password.length < 8) {
+      _message('Your password needs at least 8 characters');
+      return;
+    }
+
+    // Demo mode (no Supabase set up): no email can be sent
+    if (widget.account == null) {
+      _message('Demo mode: no email is sent');
+      _goToApp();
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final res = await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'username': username, 'display_name': name},
+      );
+
+      // This email already has an account
+      if (res.user != null && (res.user!.identities?.isEmpty ?? false)) {
+        _message('This email already has an account. Try logging in.');
+        return;
+      }
+
+      if (!mounted) return;
+      if (res.session != null) {
+        // Email confirmation is switched off in Supabase: logged in right away
+        _goToApp();
+      } else {
+        // Supabase sent an email with a code: ask for it
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerifyCodePage(
+              email: email,
+              vriendenRepository: widget.vriendenRepository,
+              account: widget.account,
+            ),
+          ),
+        );
+      }
+    } on AuthException catch (e) {
+      final m = e.message.toLowerCase();
+      if (m.contains('database error')) {
+        _message('This username is already taken. Choose another one.');
+      } else {
+        _message(e.message);
+      }
+    } catch (_) {
+      _message('Something went wrong. Check your internet and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onGoogle() async {
+    if (widget.account == null) {
+      _message('Demo mode: Google login needs Supabase');
+      return;
+    }
+    try {
+      await Supabase.instance.client.auth
+          .signInWithOAuth(OAuthProvider.google);
+    } on AuthException catch (e) {
+      _message(e.message);
+    } catch (_) {
+      _message('Something went wrong. Try again.');
+    }
   }
 
   @override
@@ -186,10 +225,7 @@ class _SignUpPageState extends State<SignUpPage> {
                     // ---------- Fields ----------
                     _field(controller: _nameController, hint: 'Enter full name'),
                     const SizedBox(height: 24),
-                    _field(
-                      controller: _usernameController,
-                      hint: 'Username (friends find you with this)',
-                    ),
+                    _field(controller: _usernameController, hint: 'Choose a username'),
                     const SizedBox(height: 24),
                     _field(
                       controller: _emailController,
@@ -211,7 +247,7 @@ class _SignUpPageState extends State<SignUpPage> {
                         width: 300,
                         height: 54,
                         child: ElevatedButton(
-                          onPressed: _bezig ? null : _onGetStarted,
+                          onPressed: _busy ? null : _onGetStarted,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: const Color(0xFF6B6B6B),
@@ -220,22 +256,15 @@ class _SignUpPageState extends State<SignUpPage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: _bezig
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 3, color: _pink),
-                                )
-                              : const Text(
-                                  'Get Started',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontFamily: 'Georgia',
-                                    fontFamilyFallback: ['serif'],
-                                    color: Color(0xFF6B6B6B),
-                                  ),
-                                ),
+                          child: const Text(
+                            'Get Started',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontFamily: 'Georgia',
+                              fontFamilyFallback: ['serif'],
+                              color: Color(0xFF6B6B6B),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -264,9 +293,7 @@ class _SignUpPageState extends State<SignUpPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         GestureDetector(
-                          onTap: () {
-                            // TODO: Google sign up
-                          },
+                          onTap: _onGoogle,
                           child: _googleIcon(),
                         ),
                         const SizedBox(width: 50),
