@@ -7,11 +7,12 @@ import '../models/vriendschap.dart';
 import '../theme/app_theme.dart';
 import '../widgets/demo_label.dart';
 import '../widgets/gebruiker_kaart.dart';
-import 'inloggen_screen.dart';
+import 'welcome_page.dart';
 
 /// Scherm 'Vrienden': zoek gebruikers en bekijk je vrienden.
 ///
-/// Met Supabase: eerst inloggen, daarna je echte vrienden.
+/// Met Supabase: je echte vrienden (inloggen gebeurt bij het opstarten
+/// van de app, op de login- en registreerpagina).
 /// Zonder Supabase: demomodus met fictieve accounts (zie het oranje label).
 class VriendenScreen extends StatefulWidget {
   const VriendenScreen({super.key, required this.repository, this.account});
@@ -43,6 +44,21 @@ class _VriendenScreenState extends State<VriendenScreen> {
     super.dispose();
   }
 
+  /// Uitloggen en terug naar het welkomstscherm.
+  Future<void> _uitloggen() async {
+    await widget.account?.uitloggen();
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => WelcomePage(
+          vriendenRepository: widget.repository,
+          account: widget.account,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final account = widget.account;
@@ -54,7 +70,7 @@ class _VriendenScreenState extends State<VriendenScreen> {
         actions: [
           if (account != null && account.isIngelogd)
             TextButton.icon(
-              onPressed: account.uitloggen,
+              onPressed: _uitloggen,
               icon: const Icon(Icons.logout, color: GalacticColors.textMuted),
               label: const Text('Uitloggen',
                   style: TextStyle(color: GalacticColors.textMuted)),
@@ -68,7 +84,7 @@ class _VriendenScreenState extends State<VriendenScreen> {
               repository: widget.repository,
               mijnGebruikersnaam: account?.mijnGebruikersnaam,
             )
-          : InloggenScreen(account: account),
+          : _NietIngelogd(onInloggen: _uitloggen),
     );
   }
 }
@@ -419,6 +435,33 @@ class _GeenResultaten extends StatelessWidget {
             style: TextStyle(fontSize: 15, color: GalacticColors.textMuted),
           ),
         ],
+      ),
+    );
+  }
+}
+/// Komt alleen voor als je sessie verlopen is: stuur terug naar inloggen.
+class _NietIngelogd extends StatelessWidget {
+  const _NietIngelogd({required this.onInloggen});
+
+  final VoidCallback onInloggen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Je bent uitgelogd. Log opnieuw in om je vrienden te zien.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17, color: GalacticColors.textLight),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: onInloggen, child: const Text('Inloggen')),
+          ],
+        ),
       ),
     );
   }

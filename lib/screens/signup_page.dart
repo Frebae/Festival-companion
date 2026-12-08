@@ -39,30 +39,75 @@ class _SignUpPageState extends State<SignUpPage> {
   static const Color _pink = Color(0xFFFF2E93);
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  bool _bezig = false;
 
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _onGetStarted() {
-    if (_nameController.text.trim().isEmpty ||
+  /// Controleert het formulier. Geeft een foutmelding terug, of null als
+  /// alles klopt.
+  String? _controleer() {
+    final naam = _nameController.text.trim();
+    final gebruikersnaam =
+        _usernameController.text.trim().toLowerCase().replaceFirst('@', '');
+    if (naam.isEmpty ||
+        gebruikersnaam.isEmpty ||
         _emailController.text.trim().isEmpty ||
         _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all fields')),
-      );
+      return 'Vul alle velden in.';
+    }
+    if (naam.length < 2 || naam.length > 30) {
+      return 'Je naam moet 2 tot 30 tekens zijn.';
+    }
+    if (!AccountService.gebruikersnaamRegel.hasMatch(gebruikersnaam)) {
+      return 'Gebruikersnaam: 3–20 kleine letters, cijfers, . of _';
+    }
+    if (!_emailController.text.contains('@')) {
+      return 'Vul een geldig e-mailadres in.';
+    }
+    if (_passwordController.text.length < 8) {
+      return 'Kies een wachtwoord van minstens 8 tekens.';
+    }
+    return null;
+  }
+
+  Future<void> _onGetStarted() async {
+    final fout = _controleer();
+    if (fout != null) {
+      _toonMelding(fout);
       return;
     }
 
-    // TODO: create the account here (Firebase / backend)
+    // Met backend: account echt aanmaken bij Supabase.
+    // In demomodus (geen backend) gaat de app gewoon door.
+    final account = widget.account;
+    if (account != null) {
+      setState(() => _bezig = true);
+      try {
+        await account.registreer(
+          email: _emailController.text,
+          wachtwoord: _passwordController.text,
+          gebruikersnaam: _usernameController.text.replaceFirst('@', ''),
+          weergavenaam: _nameController.text,
+        );
+      } on VriendenFout catch (e) {
+        _toonMelding(e.melding);
+        return;
+      } finally {
+        if (mounted) setState(() => _bezig = false);
+      }
+    }
 
-    // For now: go to the main app (bottom navigation with the home screen)
+    if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => MainNavigation(
@@ -71,6 +116,11 @@ class _SignUpPageState extends State<SignUpPage> {
         )),
       (route) => false,
     );
+  }
+
+  void _toonMelding(String tekst) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tekst)));
   }
 
   @override
@@ -137,6 +187,11 @@ class _SignUpPageState extends State<SignUpPage> {
                     _field(controller: _nameController, hint: 'Enter full name'),
                     const SizedBox(height: 24),
                     _field(
+                      controller: _usernameController,
+                      hint: 'Username (friends find you with this)',
+                    ),
+                    const SizedBox(height: 24),
+                    _field(
                       controller: _emailController,
                       hint: 'Enter email',
                       keyboardType: TextInputType.emailAddress,
@@ -156,7 +211,7 @@ class _SignUpPageState extends State<SignUpPage> {
                         width: 300,
                         height: 54,
                         child: ElevatedButton(
-                          onPressed: _onGetStarted,
+                          onPressed: _bezig ? null : _onGetStarted,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: const Color(0xFF6B6B6B),
@@ -165,15 +220,22 @@ class _SignUpPageState extends State<SignUpPage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: const Text(
-                            'Get Started',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontFamily: 'Georgia',
-                              fontFamilyFallback: ['serif'],
-                              color: Color(0xFF6B6B6B),
-                            ),
-                          ),
+                          child: _bezig
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 3, color: _pink),
+                                )
+                              : const Text(
+                                  'Get Started',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontFamily: 'Georgia',
+                                    fontFamilyFallback: ['serif'],
+                                    color: Color(0xFF6B6B6B),
+                                  ),
+                                ),
                         ),
                       ),
                     ),

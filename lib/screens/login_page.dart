@@ -49,18 +49,34 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _onLogin() {
+  bool _bezig = false;
+
+  Future<void> _onLogin() async {
     if (_emailController.text.trim().isEmpty ||
         _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in your email and password')),
-      );
+      _toonMelding('Vul je e-mailadres en wachtwoord in.');
       return;
     }
 
-    // TODO: real authentication goes here (Firebase / backend)
+    // Met backend: echt inloggen bij Supabase.
+    // In demomodus (geen backend) gaat de app gewoon door.
+    final account = widget.account;
+    if (account != null) {
+      setState(() => _bezig = true);
+      try {
+        await account.login(
+          email: _emailController.text,
+          wachtwoord: _passwordController.text,
+        );
+      } on VriendenFout catch (e) {
+        _toonMelding(e.melding);
+        return;
+      } finally {
+        if (mounted) setState(() => _bezig = false);
+      }
+    }
 
-    // For now: go to the main app (bottom navigation with the home screen)
+    if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => MainNavigation(
@@ -69,6 +85,11 @@ class _LoginPageState extends State<LoginPage> {
         )),
       (route) => false,
     );
+  }
+
+  void _toonMelding(String tekst) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tekst)));
   }
 
   @override
@@ -192,7 +213,7 @@ class _LoginPageState extends State<LoginPage> {
                         width: 300,
                         height: 54,
                         child: ElevatedButton(
-                          onPressed: _onLogin,
+                          onPressed: _bezig ? null : _onLogin,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: const Color(0xFF6B6B6B),
@@ -201,15 +222,22 @@ class _LoginPageState extends State<LoginPage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: const Text(
-                            'Log in',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontFamily: 'Georgia',
-                              fontFamilyFallback: ['serif'],
-                              color: Color(0xFF6B6B6B),
-                            ),
-                          ),
+                          child: _bezig
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 3, color: _pink),
+                                )
+                              : const Text(
+                                  'Log in',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontFamily: 'Georgia',
+                                    fontFamilyFallback: ['serif'],
+                                    color: Color(0xFF6B6B6B),
+                                  ),
+                                ),
                         ),
                       ),
                     ),

@@ -1,10 +1,9 @@
 # Back-end: accounts en vrienden toevoegen
 
-Het tabblad **Vrienden** werkt nu met echte accounts in Supabase.
-Je kunt:
+De app werkt met echte accounts in Supabase. Bij het opstarten kom je op
+het welkomstscherm en log je in of maak je een account. Daarna kun je:
 
-* een account maken met e-mail, wachtwoord, gebruikersnaam en weergavenaam;
-* inloggen en uitloggen;
+* uitloggen (rechtsboven op het tabblad Vrienden);
 * andere gebruikers zoeken op gebruikersnaam;
 * een vriendschapsverzoek sturen;
 * verzoeken accepteren of weigeren;
@@ -20,7 +19,12 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Tik op **Vrienden** en kies **Nog geen account? Maak er een**.
+Kies **Create Account**. Vul je naam, een gebruikersnaam (3–20 kleine
+letters, cijfers, . of _), je e-mailadres en een wachtwoord van minstens
+8 tekens in. Vrienden vinden je via je gebruikersnaam. Ben je al eens
+ingelogd, dan opent de app meteen; je blijft ingelogd tot je uitlogt.
+
+In demomodus (zie hieronder) kom je met elk e-mailadres en wachtwoord binnen.
 
 Wil je zonder backend werken (demomodus met de fictieve accounts uit
 `lib/data/dummy_gebruikers.dart`)? Start dan met:
@@ -105,7 +109,9 @@ lib/data/vrienden_repository.dart         interface (zoals ActRepository)
 lib/data/supabase_vrienden_repository.dart   echte versie
 lib/data/demo_vrienden_repository.dart       demoversie met dummy_gebruikers.dart
 lib/data/account_service.dart             registreren, inloggen, uitloggen
-lib/screens/inloggen_screen.dart          inloggen / account maken
+lib/screens/welcome_page.dart             welkomstscherm (Log in / Create Account)
+lib/screens/login_page.dart               inloggen via Supabase
+lib/screens/signup_page.dart              account maken (met gebruikersnaam)
 lib/screens/vrienden_screen.dart          Vrienden-tab, nu met echte data
 test/vrienden_screen_test.dart            tests
 ```

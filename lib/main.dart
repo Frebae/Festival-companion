@@ -46,7 +46,10 @@ class FestivalBuddyApp extends StatelessWidget {
       title: 'Festival Buddy - Galactic Funkadelic',
       debugShowCheckedModeBanner: false,
       theme: galacticFunkadelicTheme, // Jullie eigen Galactic thema!
-      home: WelcomePage(vriendenRepository: vriendenRepository, account: account),
+      // Al ingelogd (sessie van vorige keer)? Dan meteen naar de app.
+      home: (account?.isIngelogd ?? false)
+          ? MainNavigation(vriendenRepository: vriendenRepository, account: account)
+          : WelcomePage(vriendenRepository: vriendenRepository, account: account),
     );
   }
 }
