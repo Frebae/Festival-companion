@@ -118,6 +118,9 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // Kleinere tekst: het testlettertype is veel breder dan een echt lettertype.
+    tester.platformDispatcher.textScaleFactorTestValue = 0.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(MaterialApp(
         home: MainNavigation(vriendenRepository: DemoVriendenRepository())));
     await tester.tap(find.text('Vrienden'));
@@ -139,7 +142,7 @@ void main() {
     // Lege velden: niet verder.
     await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
     await tester.pump();
-    expect(find.text('Vul je e-mailadres en wachtwoord in.'), findsOneWidget);
+    expect(find.text('Please fill in your email and password'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(0), 'test@example.test');
     await tester.enterText(find.byType(TextField).at(1), 'wachtwoord123');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
@@ -164,9 +167,9 @@ void main() {
     await tester.enterText(velden.at(3), 'wachtwoord123');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Get Started'));
     await tester.pump();
-    expect(find.text('Gebruikersnaam: 3–20 kleine letters, cijfers, . of _'),
+    expect(find.text('Username: 3-20 characters, only lowercase letters, numbers, . or _'),
         findsOneWidget);
-    await tester.enterText(velden.at(1), '@discofreya');
+    await tester.enterText(velden.at(1), 'discofreya');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Get Started'));
     await tester.pumpAndSettle();
     expect(find.text('SOS'), findsOneWidget);

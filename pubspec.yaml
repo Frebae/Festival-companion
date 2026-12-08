@@ -37,6 +37,8 @@ dependencies:
 
   material_ui: any
   supabase_flutter: ^2.18.3
+  google_maps_flutter: ^2.19.0
+  geolocator: ^14.1.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
