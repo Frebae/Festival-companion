@@ -1,5 +1,5 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MapScreen extends StatelessWidget {
   const MapScreen({
@@ -77,86 +77,152 @@ class MapScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Festivalmap'),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return Stack(
-                  children: [
-                    Container(
-                      color: Colors.green.shade100,
-                    ),
-                    Positioned(
-                      left: 20,
-                      top: 20,
-                      child: Text(
-                        'FESTIVAL TERREIN',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green.shade900,
-                        ),
-                      ),
-                    ),
-                    ...places.map((place) {
-                      return Positioned(
-                        left: constraints.maxWidth * place['x'] - 35,
-                        top: constraints.maxHeight * place['y'] - 25,
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              selectedPlace = place['name'];
-                            });
-                          },
-                          child: Column(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: Colors.deepPurple,
-                                radius: 25,
-                                child: Icon(
-                                  place['icon'],
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.all(4),
-                                color: Colors.white,
-                                child: Text(
-                                  place['name'],
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                );
-              },
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            color: Colors.deepPurple.shade50,
-            child: Text(
-              selectedPlace,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
+      backgroundColor: Colors.black,
+
+      body: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 25),
+
+            const Text(
+              'MAP',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 27,
                 fontWeight: FontWeight.bold,
               ),
             ),
+
+            const Spacer(),
+
+            GestureDetector(
+              onTap: () => showLocations(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 0,
+                ),
+                child: Image.asset(
+                  'assets/images/festival_map.jpeg',
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+
+            const Spacer(),
+
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextButton.icon(
+                onPressed: () => showLocations(context),
+                icon: const Icon(
+                  Icons.location_on,
+                  color: blue,
+                ),
+                label: const Text(
+                  'Zoek een locatie',
+                  style: TextStyle(color: blue),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+
+      bottomNavigationBar: Container(
+        color: Colors.black,
+        padding: const EdgeInsets.only(
+          top: 12,
+          bottom: 12,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            navItem(Icons.newspaper, 'Home', 0),
+            navItem(Icons.calendar_month, 'Programma', 1),
+            navItem(Icons.music_note, 'Line up', 2),
+            navItem(Icons.map_outlined, 'Map', 3),
+            navItem(Icons.more_horiz, 'Meer', 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget navItem(IconData icon, String label, int index) {
+    final selected = index == 3;
+
+    return InkWell(
+      onTap: () => onTabSelected?.call(index),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 29,
+            color: selected ? blue : Colors.grey,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: selected ? blue : Colors.grey,
+              fontSize: 12,
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class LocationScreen extends StatelessWidget {
+  final String location;
+
+  const LocationScreen({
+    super.key,
+    required this.location,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text('Navigatie'),
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.location_on,
+              color: Color(0xFF168FE0),
+              size: 65,
+            ),
+            const SizedBox(height: 15),
+            Text(
+              location,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'Je hebt deze locatie geselecteerd.',
+              style: TextStyle(color: Colors.white70),
+            ),
+            const SizedBox(height: 25),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Terug naar de map'),
+            ),
+          ],
+        ),
       ),
     );
   }
