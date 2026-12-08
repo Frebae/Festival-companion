@@ -118,10 +118,57 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(FestivalBuddyApp(vriendenRepository: DemoVriendenRepository()));
+    await tester.pumpWidget(MaterialApp(
+        home: MainNavigation(vriendenRepository: DemoVriendenRepository())));
     await tester.tap(find.text('Vrienden'));
     await tester.pumpAndSettle();
     expect(find.text('Zoek op gebruikersnaam'), findsOneWidget);
+    expect(find.text('SOS'), findsOneWidget);
+  });
+
+  // Kleinere tekst: het testlettertype is veel breder dan een echt lettertype.
+  testWidgets('demo: via welkom en inloggen kom je in de app', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.platformDispatcher.textScaleFactorTestValue = 0.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FestivalBuddyApp(vriendenRepository: DemoVriendenRepository()));
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    // Lege velden: niet verder.
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
+    await tester.pump();
+    expect(find.text('Vul je e-mailadres en wachtwoord in.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), 'test@example.test');
+    await tester.enterText(find.byType(TextField).at(1), 'wachtwoord123');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('SOS'), findsOneWidget);
+  });
+
+  testWidgets('registreren controleert de gebruikersnaam', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.platformDispatcher.textScaleFactorTestValue = 0.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FestivalBuddyApp(vriendenRepository: DemoVriendenRepository()));
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    final velden = find.byType(TextField);
+    expect(velden, findsNWidgets(4));
+    await tester.enterText(velden.at(0), 'Disco Freya');
+    await tester.enterText(velden.at(1), 'Freya!!');
+    await tester.enterText(velden.at(2), 'freya@example.test');
+    await tester.enterText(velden.at(3), 'wachtwoord123');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Get Started'));
+    await tester.pump();
+    expect(find.text('Gebruikersnaam: 3–20 kleine letters, cijfers, . of _'),
+        findsOneWidget);
+    await tester.enterText(velden.at(1), '@discofreya');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Get Started'));
+    await tester.pumpAndSettle();
     expect(find.text('SOS'), findsOneWidget);
   });
 
